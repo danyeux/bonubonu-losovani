@@ -1,0 +1,9 @@
+{
+  "name": "@bonubonu/losovani",
+  "private": true,
+  "type": "module",
+  "exports": "./draw.mjs",
+  "scripts": {
+    "test": "node --test && python3 -m unittest"
+  }
+}
