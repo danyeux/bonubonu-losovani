@@ -287,10 +287,20 @@ describe('the replacements', () => {
       assert.equal(letters(result.orders[0].order), 'acbf', 'the order stays as it was drawn');
     });
 
-    it('pass it to the first not excluded when everybody left has a prize', async () => {
+    // By hand from step 8, in the order acbf: a and c get the freed prizes. Without a, the 1 000
+    // goes to b, the only one without a prize, so b is the last to get one. Next after b is f.
+    it('pass it to the next after the last given when everybody left has a prize', async () => {
       assert.deepEqual(given(await replace(people, winners, 'de', 'ab')), [
-        '500/1 1000 d>c',
+        '500/1 1000 d>f',
         '500/2 500 e>c',
+      ]);
+    });
+
+    // As above up to b. If b did not count as the last, the 500 of c would go to b as well.
+    it('count a prize passed to somebody without one as the last given', async () => {
+      assert.deepEqual(given(await replace(people, winners, 'de', 'ac')), [
+        '500/1 1000 d>b',
+        '500/2 500 e>f',
       ]);
     });
 
@@ -399,6 +409,42 @@ describe('the replacements', () => {
       },
     ]);
     assert.deepEqual(given(result), ['200/2 1000 d>a', 'R2/2 1000 d>b']);
+
+    // By hand: a was the last in „N-200“ (abc), so b is next there. That b was the last in
+    // „N-R2“ (bac) does not matter; if it did, the prize would go to c.
+    const passedOn = await replace(people, winners, 'd', 'a');
+    assert.deepEqual(given(passedOn), ['200/2 1000 d>b', 'R2/2 1000 d>b']);
+  });
+
+  describe('excluded when everybody in the order has a prize', () => {
+    /** Who holds each of the `count` freed prizes at the end, „-“ for nobody. */
+    const holders = async (count, later) => {
+      const freed = [...'defg'].slice(0, count);
+      const people = [
+        person('a', 3, '200'),
+        person('b', 5, '200'),
+        person('c', 2, '200'),
+        ...freed.map((letter) => person(letter, 1, '200')),
+      ];
+      const winners = people.map(({ code }, index) => win(code[0], '200', index + 1, 200));
+      const { orders, prizes } = await replace(people, winners, freed.join(''), later);
+      assert.equal(letters(orders[0].order), 'abc');
+      return prizes.map(({ to }) => to?.[0] ?? '-').join('');
+    };
+
+    // Worked out by hand from step 8. The order is abc, the „N-200“ of the test above. Four freed
+    // prizes go to a, b, c, a, so a is the last to get one; three go to a, b, c, so c is.
+    const cases = [
+      ['pass on several prizes to different people, one by one', 4, 'a', 'bbcc'],
+      ['skip whoever is excluded', 4, 'b', 'acca'],
+      ['start the order again after its end', 3, 'b', 'aac'],
+      ['start it again and skip the excluded first', 3, 'a', 'bbc'],
+      ['give everything to the only one left, again and again', 4, 'bc', 'aaaa'],
+      ['leave the prizes to nobody when nobody is left', 4, 'abc', '----'],
+    ];
+    for (const [what, count, later, expected] of cases) {
+      it(what, async () => assert.equal(await holders(count, later), expected));
+    }
   });
 
   it('with a prize from a higher draw come last in the next one', async () => {

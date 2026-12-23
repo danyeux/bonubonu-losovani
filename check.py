@@ -191,6 +191,8 @@ def exclude_later(path, winners, replacements):
     """Pass on the prizes of replacements excluded later, one person after another."""
     prizes = replacements["prizes"]
     orders = {order["draw"]: order["order"] for order in replacements["orders"]}
+    # Who got a prize last from each order: at first, whoever got its lowest prize.
+    last = {prize["draw"]: prize["to"] for prize in prizes}
     excluded = set()
     for number, code in read_codes(path):
         if all(prize["to"] != code for prize in prizes):
@@ -199,10 +201,14 @@ def exclude_later(path, winners, replacements):
         for prize in prizes:
             if prize["to"] == code:
                 order = [row["code"] for row in orders["N-" + prize["draw"]]]
-                allowed = [c for c in order if c not in excluded]
                 have_prize = codes_with_prize(winners, prizes)
-                without_prize = [c for c in allowed if c not in have_prize]
-                prize["to"] = next(iter(without_prize or allowed), None)
+                without_prize = [c for c in order if c not in excluded | have_prize]
+                # Everybody after the last one, then again from the first.
+                start = order.index(last[prize["draw"]]) + 1
+                in_turn = [c for c in order[start:] + order[:start] if c not in excluded]
+                prize["to"] = next(iter(without_prize or in_turn), None)
+                if prize["to"] is not None:
+                    last[prize["draw"]] = prize["to"]
 
 
 # ---- Command line ----

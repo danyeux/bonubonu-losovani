@@ -233,18 +233,28 @@ export async function drawReplacements(people, winners, seed, excluded, excluded
 function passOnPrizes({ orders, prizes }, winners, excluded, excludedLater) {
   const isExcluded = new Set(excluded);
   const hasPrize = new Set([...winners.map(({ code }) => code), ...prizes.map(({ to }) => to)]);
+  // Who got a prize from each order last. A draw's later prizes overwrite its earlier ones.
+  const lastGiven = new Map(prizes.map(({ draw, to }) => [draw, to]));
   for (const code of excludedLater) {
     if (excluded.includes(code)) throw new Error(`Vyřazený kód ${code} je v obou souborech.`);
     const passedOn = prizes.filter(({ to }) => to === code);
     if (passedOn.length === 0) throw new Error(`Vyřazený kód ${code} nemá výhru náhradníka.`);
     isExcluded.add(code);
-    // The prize goes to the first in its order without a prize, or else to the first not excluded.
+    // The prize goes to the first in its order without a prize, or else to the next after whoever
+    // got one from that order last, starting again after the end. The excluded are skipped.
     for (const prize of passedOn) {
       const { order } = orders.find(({ draw }) => draw === `N-${prize.draw}`);
-      const eligible = order.filter((person) => !isExcluded.has(person.code));
-      const next = eligible.find((person) => !hasPrize.has(person.code)) ?? eligible[0];
+      const isEligible = (person) => !isExcluded.has(person.code);
+      const last = order.findIndex((person) => person.code === lastGiven.get(prize.draw));
+      const afterLast = [...order.slice(last + 1), ...order.slice(0, last + 1)];
+      const next =
+        order.find((person) => isEligible(person) && !hasPrize.has(person.code)) ??
+        afterLast.find(isEligible);
       prize.to = next?.code ?? null;
-      if (next) hasPrize.add(next.code);
+      if (next) {
+        hasPrize.add(next.code);
+        lastGiven.set(prize.draw, next.code);
+      }
     }
   }
 }

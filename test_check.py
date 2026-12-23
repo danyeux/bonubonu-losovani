@@ -344,9 +344,19 @@ class LaterExclusions(CheckTest):
         after, to = self.receivers(people, excluded, later=[order[0]])
         self.assertEqual(after, order)
         self.assertEqual(to, [order[2], order[1]])
-        # Now everybody has a prize: the first who is not excluded gets it.
+        # Now everybody has a prize. The third got one last, so the fourth is next.
         _, to = self.receivers(people, excluded, later=[order[0], order[2]])
-        self.assertEqual(to, [order[1], order[1]])
+        self.assertEqual(to, [order[3], order[1]])
+
+    def test_a_prize_passed_to_somebody_without_one_counts_as_the_last(self):
+        # The same people. When the first is excluded, the third has no prize and gets
+        # one, so the third is last. The second is excluded next: everybody has a prize,
+        # and the fourth follows the third. The third is not next after the second.
+        people = HEADER + equal_people(79)
+        excluded = codes(self.draw(people)["winners"][:2])
+        order, _ = self.receivers(people, excluded, later=[])
+        _, to = self.receivers(people, excluded, later=order[:2])
+        self.assertEqual(to, [order[2], order[3]])
 
     def test_somebody_with_two_replacement_prizes_frees_both(self):
         # 3fa94c1e replaced b7e0d915 in "5000" and "R2", worked out by hand above.
@@ -354,6 +364,53 @@ class LaterExclusions(CheckTest):
         self.assertEqual(set(to), {"1a2b3c4d"})
         _, to = self.receivers(THREE_PEOPLE, ["b7e0d915"], later=["3fa94c1e", "1a2b3c4d"])
         self.assertEqual(set(to), {None})
+
+
+class PassedOnWhenEverybodyHasAPrize(CheckTest):
+    """Step 8: the prize goes to the next after whoever got one from the order last.
+
+    Ten people with one ticket each win ten prizes in "200" and in "R2", and six of
+    them are excluded, so each of these orders hands out six prizes among four people.
+    The orders were worked out with sha256sum, and who gets each prize by hand from
+    the rules, before check.py followed them. Below, 1 to 4 stand for 00000001 to
+    00000004, and "last" is who got a prize from the order last.
+
+    "N-200" has the tickets 2 of 4, 1 of 3, 0 of 2 and 0 of 1: the order is 3 2 1 4.
+    "N-R2" has the tickets 3 of 4, 1 of 3, 1 of 2 and 0 of 1: the order is 4 2 3 1.
+    """
+
+    def assert_receivers(self, draw, order, later, receivers):
+        people = HEADER + equal_people(10)
+        excluded = [f"{i:08x}" for i in range(5, 11)]
+        later = [f"{i:08x}" for i in later]
+        replacements = self.draw(people, excluded=excluded, later=later)["replacements"]
+        [drawn] = [o["order"] for o in replacements["orders"] if o["draw"] == f"N-{draw}"]
+        self.assertEqual(codes(drawn), [f"{i:08x}" for i in order])
+        self.assertEqual(
+            [prize["to"] for prize in replacements["prizes"] if prize["draw"] == draw],
+            [i and f"{i:08x}" for i in receivers],
+        )
+
+    def test_the_prizes_of_one_person_go_to_different_people(self):
+        self.assert_receivers("200", [3, 2, 1, 4], [], [3, 2, 1, 4, 3, 2])
+        # Last is 2. The first prize of 3 goes to 1, the next after 2; the other to 4.
+        self.assert_receivers("200", [3, 2, 1, 4], [3], [1, 2, 1, 4, 4, 2])
+
+    def test_it_starts_again_after_the_end_and_skips_the_excluded(self):
+        # As above, then last is 4, the end of the order. 4 had two prizes: from the
+        # start, 3 is excluded, so 2 gets the first of them and 1 the other.
+        self.assert_receivers("200", [3, 2, 1, 4], [3, 4], [1, 2, 1, 2, 1, 2])
+
+    def test_each_order_has_its_own_last(self):
+        self.assert_receivers("R2", [4, 2, 3, 1], [], [4, 2, 3, 1, 4, 2])
+        # Last in "N-200" is 4 by now, but here it is 2: 3 is excluded, so 1 is next.
+        self.assert_receivers("R2", [4, 2, 3, 1], [3], [4, 2, 1, 1, 4, 2])
+        # Last is 1, the end. 2 gets the first prize of 4; 3 is skipped, 1 gets the other.
+        self.assert_receivers("R2", [4, 2, 3, 1], [3, 4], [2, 2, 1, 1, 1, 2])
+
+    def test_the_only_one_left_gets_every_prize_and_then_nobody(self):
+        self.assert_receivers("200", [3, 2, 1, 4], [3, 4, 1], [2] * 6)
+        self.assert_receivers("200", [3, 2, 1, 4], [3, 4, 1, 2], [None] * 6)
 
 
 class Refusals(CheckTest):
