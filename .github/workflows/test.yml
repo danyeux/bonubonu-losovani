@@ -16,7 +16,7 @@ jobs:
       matrix:
         # The oldest versions the programs run on, and current ones.
         include:
-          - node: '20.16.0'
+          - node: '22.3.0'
             python: '3.9'
           - node: '26'
             python: '3.14'

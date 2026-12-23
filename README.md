@@ -14,7 +14,7 @@ a pravidla lišily, platí pravidla.**
 
 ## Vyzkoušejte si to
 
-1. Nainstalujte si [Node.js](https://nodejs.org), verzi 20.16 nebo novější.
+1. Nainstalujte si [Node.js](https://nodejs.org), verzi 22.3 nebo novější.
 2. Na této stránce klikněte na **Code** → **Download ZIP** a soubor rozbalte.
 3. Otevřete v rozbalené složce terminál a spusťte ukázku s vymyšleným seznamem:
 
@@ -101,7 +101,8 @@ diff draw.json check.json
 V roce 2027 použijte stejné příkazy, jen s ostrými soubory, koly a náhodnými čísly. Parametr
 `--excluded-later` a jeho soubor vynechte, pokud jsme `vyrazeni-nahradnici.csv` nezveřejnili.
 
-Příkaz `npm test` spustí testy obou programů a porovná je na 300 náhodných seznamech.
+Příkaz `npm test` spustí testy obou programů a porovná je na 300 náhodných seznamech. Potřebuje
+příkaz `python3`, takže funguje na Macu a Linuxu.
 
 ## Co je v souborech
 
@@ -151,7 +152,7 @@ script and the rules differ, the rules decide.**
 
 ## Try it
 
-1. Install [Node.js](https://nodejs.org), version 20.16 or newer.
+1. Install [Node.js](https://nodejs.org), version 22.3 or newer.
 2. On this page click **Code** → **Download ZIP** and unpack the file.
 3. Open a terminal in the unpacked folder and run the example with an invented list:
 
@@ -240,7 +241,8 @@ diff draw.json check.json
 In 2027 use the same commands with the real files, rounds and random numbers. Leave out
 `--excluded-later` and its file if we have not published `vyrazeni-nahradnici.csv`.
 
-The command `npm test` runs the tests of both programs and compares them on 300 random lists.
+The command `npm test` runs the tests of both programs and compares them on 300 random lists. It
+needs the command `python3`, so it works on a Mac and Linux.
 
 ## What is in the files
 

@@ -631,6 +631,15 @@ describe('the command line', () => {
     assert.match(missing.stderr, /^Chyba: .*chybi\.csv/);
   });
 
+  it('says which Node it needs when started on an older one', async () => {
+    const { code, stdout, stderr } = await run(OFFLINE, [
+      '--import',
+      'data:text/javascript,delete process.getBuiltinModule',
+    ]);
+    assert.deepEqual([code, stdout], [1, '']);
+    assert.match(stderr, /^Chyba: Skript potřebuje Node\.js 22\.3 nebo novější/);
+  });
+
   const misuses = [
     ['nothing', []],
     ['neither a round nor randomness', ['seznam.csv']],

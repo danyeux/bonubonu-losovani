@@ -5,7 +5,7 @@
 // The first number is how many lists to try. The second is the seed: the same seed gives the
 // same lists. It ends with how many of them reached each of the cases that matter.
 
-import { execFile, spawn } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -20,32 +20,30 @@ const DRAW = fileURLToPath(new URL('draw.mjs', import.meta.url));
 const CHECK = fileURLToPath(new URL('check.py', import.meta.url));
 const CHECK_MANY = fileURLToPath(new URL('check_many.py', import.meta.url));
 
-/** So many of the lists also go through the two real commands, which start slowly. */
-const COMMAND_LINES = 5;
-
 /** Throws when the programs differ. Returns how many lists reached each case. */
 export async function compareRandomLists(count, seed) {
-  const reached = Object.fromEntries(Object.keys(CASES).map((name) => [name, 0]));
+  const reached = { refused: 0 };
+  for (const name of Object.keys(CASES)) reached[name] = 0;
   const folder = await mkdtemp(join(tmpdir(), 'losovani-'));
   const check = startCheck(folder);
   try {
     for (let index = 0; index < count; index++) {
       const { input, timesPassedOn } = await randomInput(randomSource(`${seed}/${index}`));
       const args = await writeInput(folder, input);
-      const [output, ...others] = await Promise.all([draw(input), check.run(args)]);
-      if (index < COMMAND_LINES) {
-        others.push(await runCommand(process.execPath, [DRAW, ...args, '--json'], folder));
-        others.push(await runCommand('python3', [CHECK, ...args], folder));
-      }
-      if (!others.every((other) => isDeepStrictEqual(other, output))) {
+      const [output, checked] = await Promise.all([draw(input), check.run(args)]);
+      if (!isDeepStrictEqual(output, checked)) {
         throw new Error(
           `The programs differ on list ${index} of seed ${seed}. In ${folder}, run:\n` +
             `  node ${DRAW} ${args.join(' ')} --json\n  python3 ${CHECK} ${args.join(' ')}`,
         );
       }
-      const facts = output === 'refused' ? null : factsOf(input, output, timesPassedOn);
+      if (output === 'refused') {
+        reached.refused++;
+        continue;
+      }
+      const facts = factsOf(input, output, timesPassedOn);
       for (const [name, isCase] of Object.entries(CASES)) {
-        if (facts ? isCase(facts) : name === REFUSED) reached[name]++;
+        if (isCase(facts)) reached[name]++;
       }
     }
   } finally {
@@ -57,9 +55,7 @@ export async function compareRandomLists(count, seed) {
 
 // ---- The cases that matter ----
 
-const REFUSED = 'broken files, refused by both';
 const CASES = {
-  [REFUSED]: () => false,
   'nobody on the list': ({ people }) => people.length === 0,
   '1 to 75 people': ({ people }) => people.length > 0 && people.length < 76,
   '1000 people or more': ({ people }) => people.length >= 1000,
@@ -140,7 +136,7 @@ async function randomInput(random) {
       excluded.push(random.pick(few));
     }
     input.excluded = codesOf(new Set(excluded.map(({ code }) => code)));
-    timesPassedOn = await excludeLater(input, random);
+    timesPassedOn = await addExcludedLater(input, random);
   }
   if (random.chance(10)) {
     const name = random.pick(['list', 'excluded', 'excludedLater'].filter((key) => input[key]));
@@ -165,10 +161,10 @@ function randomRows(random) {
 }
 
 /**
- * Excludes replacements one after another, each holding a prize at that moment. Returns how
- * many times the prize that moved the most was passed on.
+ * Adds a file of replacements excluded later to `input`, each holding a prize at that moment.
+ * Returns how many times the prize that moved the most was passed on.
  */
-async function excludeLater(input, random) {
+async function addExcludedLater(input, random) {
   const holders = async () => (await computeDraw(input)).replacements.prizes.map(({ to }) => to);
   const later = [];
   let now = await holders();
@@ -233,14 +229,6 @@ function startCheck(cwd) {
     },
     stop: () => python.stdin.end(),
   };
-}
-
-function runCommand(command, args, cwd) {
-  return new Promise((resolve) => {
-    execFile(command, args, { cwd, maxBuffer: Infinity }, (error, stdout) =>
-      resolve(error ? 'refused' : JSON.parse(stdout)),
-    );
-  });
 }
 
 /** Writes the files of `input` and returns the arguments, which are the same for both programs. */

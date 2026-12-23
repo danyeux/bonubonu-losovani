@@ -210,8 +210,8 @@ def exclude_later(path, winners, replacements):
 
 def randomness(text):
     """R of step 2: 32 bytes in hex."""
-    if not re.fullmatch("[0-9a-fA-F]{64}", text):
-        raise argparse.ArgumentTypeError("must be 64 hexadecimal digits")
+    if not re.fullmatch("[0-9a-f]{64}", text):
+        raise argparse.ArgumentTypeError("must be 64 characters 0-9 and a-f")
     return bytes.fromhex(text)
 
 

@@ -222,6 +222,17 @@ export async function drawReplacements(people, winners, seed, excluded, excluded
       });
   }
 
+  passOnPrizes({ orders, prizes }, winners, excluded, excludedLater);
+  return { orders, prizes };
+}
+
+/**
+ * The end of step 8: passes the prizes of replacements excluded later to the next in their orders,
+ * one excluded person after another. Changes `to` of those prizes.
+ */
+function passOnPrizes({ orders, prizes }, winners, excluded, excludedLater) {
+  const isExcluded = new Set(excluded);
+  const hasPrize = new Set([...winners.map(({ code }) => code), ...prizes.map(({ to }) => to)]);
   for (const code of excludedLater) {
     if (excluded.includes(code)) throw new Error(`Vyřazený kód ${code} je v obou souborech.`);
     const passedOn = prizes.filter(({ to }) => to === code);
@@ -236,8 +247,6 @@ export async function drawReplacements(people, winners, seed, excluded, excluded
       if (next) hasPrize.add(next.code);
     }
   }
-
-  return { orders, prizes };
 }
 
 export async function sha256(bytes) {
@@ -328,6 +337,9 @@ Bez internetu, místo čísla kola:
 
 /** The command line. Node's modules are loaded here, so the file also works in a browser. */
 async function main(args) {
+  if (!process.getBuiltinModule) {
+    throw new Error(`Skript potřebuje Node.js 22.3 nebo novější, tohle je ${process.version}.`);
+  }
   const { readFile } = process.getBuiltinModule('node:fs/promises');
   const read = (path) =>
     readFile(path).catch(() => {
@@ -411,7 +423,9 @@ function toCzech({ listSha256, seed, winners, replacements }) {
 /** Whether Node was started with this file, as opposed to importing it here or in a browser. */
 function isCommandLine() {
   const script = globalThis.process?.argv?.[1];
-  if (!script || !import.meta.filename) return false;
+  if (!script) return false;
+  // Node older than 22.3 cannot compare the paths; main then says that it is too old.
+  if (!process.getBuiltinModule) return script.endsWith('draw.mjs');
   const { existsSync, realpathSync } = process.getBuiltinModule('node:fs');
   return existsSync(script) && realpathSync(script) === import.meta.filename;
 }

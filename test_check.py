@@ -436,6 +436,7 @@ class Refusals(CheckTest):
             "no randomness": ["seznam.csv"],
             "31 bytes": ["seznam.csv", "--randomness", "01" * 31],
             "not hex": ["seznam.csv", "--randomness", "xy" * 32],
+            "capital letters": ["seznam.csv", "--randomness", "AB" * 32],
             "excluded alone": start + ["--excluded", "vyrazeni.csv"],
             "replacement randomness alone": start + ["--replacement-randomness", RANDOMNESS],
             "later alone": start + ["--excluded-later", "vyrazeni.csv"],

@@ -3,6 +3,9 @@
   "private": true,
   "type": "module",
   "exports": "./draw.mjs",
+  "engines": {
+    "node": ">=22.3"
+  },
   "scripts": {
     "test": "node --test && python3 -m unittest"
   }
